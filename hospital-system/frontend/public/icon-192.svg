@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0EA5E9"/>
+      <stop offset="100%" style="stop-color:#0284C7"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="32" fill="url(#bg)"/>
+  <g fill="white">
+    <!-- Hospital cross -->
+    <rect x="76" y="40" width="40" height="112" rx="4"/>
+    <rect x="40" y="76" width="112" height="40" rx="4"/>
+    <!-- Heart pulse line -->
+    <path d="M30 140 L50 140 L60 120 L70 160 L80 100 L90 140 L110 140" stroke="#10B981" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

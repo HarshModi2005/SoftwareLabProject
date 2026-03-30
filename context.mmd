@@ -1,0 +1,16 @@
+graph TD
+    Head[Department Head]
+    Staff[Hospital Staff / On-Call]
+    Admin[HR / System Admin]
+    LegacyDB[Legacy SQL Database]
+    Hardware[Barcode/RFID Scanners]
+
+    System((Hospital Management System))
+
+    Head -->|Creates & publishes rosters| System
+    Staff -->|Views schedules| System
+    Admin -->|Manages users| System
+    System -->|Sends automated SMS alerts| Staff
+    System -->|Generates resource reports| Head
+    System -->|Imports contact data| LegacyDB
+    Hardware -->|Sends real-time equipment pings| System

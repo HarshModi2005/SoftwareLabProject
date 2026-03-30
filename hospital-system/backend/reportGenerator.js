@@ -1,0 +1,343 @@
+const fs = require('fs');
+const path = require('path');
+const PDFDocument = require('pdfkit');
+const ExcelJS = require('exceljs');
+require('dotenv').config();
+
+const reportsDir = path.join(__dirname, 'reports');
+
+// Ensure reports directory exists
+if (!fs.existsSync(reportsDir)) {
+    fs.mkdirSync(reportsDir, { recursive: true });
+}
+
+const generatePDFReport = async (data, options = {}) => {
+    const { title = 'Hospital Resource Utilization Report', author = 'Hospital Management System' } = options;
+    const filename = `utilization_report_${Date.now()}.pdf`;
+    const filepath = path.join(reportsDir, filename);
+
+    return new Promise((resolve, reject) => {
+        try {
+            const doc = new PDFDocument({
+                size: 'A4',
+                margins: { top: 50, bottom: 50, left: 50, right: 50 }
+            });
+            
+            const stream = fs.createWriteStream(filepath);
+            doc.pipe(stream);
+
+            // Header
+            doc.fontSize(20)
+               .fillColor('#0EA5E9')
+               .text(title, { align: 'center' });
+            
+            doc.moveDown();
+            doc.fontSize(10)
+               .fillColor('#666666')
+               .text(`Generated: ${new Date().toLocaleString()}`, { align: 'center' });
+            
+            doc.moveDown(2);
+
+            // Horizontal line
+            doc.strokeColor('#0EA5E9')
+               .lineWidth(2)
+               .moveTo(50, doc.y)
+               .lineTo(doc.page.width - 50, doc.y)
+               .stroke();
+
+            doc.moveDown(2);
+
+            // Summary Section
+            doc.fontSize(14)
+               .fillColor('#333333')
+               .text('Executive Summary', { underline: true });
+            
+            doc.moveDown();
+            doc.fontSize(10)
+               .fillColor('#555555');
+
+            if (data.summary) {
+                Object.entries(data.summary).forEach(([key, value]) => {
+                    doc.text(`${key}: ${value}`);
+                });
+            }
+
+            doc.moveDown(2);
+
+            // Shift Statistics
+            if (data.shifts && data.shifts.length > 0) {
+                doc.fontSize(14)
+                   .fillColor('#333333')
+                   .text('Shift Statistics', { underline: true });
+                
+                doc.moveDown();
+                
+                // Table header
+                const tableTop = doc.y;
+                const colWidths = [100, 80, 80, 80, 100];
+                const headers = ['Department', 'Date', 'Time', 'Status', 'Employee'];
+                
+                doc.fontSize(9).fillColor('#FFFFFF');
+                doc.rect(50, tableTop, 440, 20).fill('#0EA5E9');
+                
+                let xPos = 50;
+                headers.forEach((header, i) => {
+                    doc.text(header, xPos + 5, tableTop + 5, { width: colWidths[i] - 10 });
+                    xPos += colWidths[i];
+                });
+
+                doc.fillColor('#333333');
+                let yPos = tableTop + 25;
+
+                data.shifts.slice(0, 20).forEach((shift, index) => {
+                    if (yPos > 700) {
+                        doc.addPage();
+                        yPos = 50;
+                    }
+                    
+                    doc.rect(50, yPos - 5, 440, 18).fill(index % 2 === 0 ? '#F8FAFC' : '#FFFFFF');
+                    
+                    xPos = 50;
+                    const row = [shift.dept, shift.date, shift.shift_time, shift.status, shift.emp_id];
+                    row.forEach((cell, i) => {
+                        doc.fontSize(8).fillColor('#333333');
+                        doc.text(String(cell || 'N/A'), xPos + 5, yPos, { width: colWidths[i] - 10 });
+                        xPos += colWidths[i];
+                    });
+                    
+                    yPos += 20;
+                });
+            }
+
+            // Inventory Summary
+            if (data.inventory && data.inventory.length > 0) {
+                doc.addPage();
+                doc.fontSize(14)
+                   .fillColor('#333333')
+                   .text('Inventory Overview', { underline: true });
+                
+                doc.moveDown();
+                
+                const statusCounts = {};
+                data.inventory.forEach(item => {
+                    statusCounts[item.status] = (statusCounts[item.status] || 0) + 1;
+                });
+
+                doc.fontSize(10).fillColor('#555555');
+                Object.entries(statusCounts).forEach(([status, count]) => {
+                    doc.text(`${status}: ${count} items`);
+                });
+
+                doc.moveDown();
+                doc.text(`Total Items: ${data.inventory.length}`);
+            }
+
+            // Footer
+            doc.fontSize(8)
+               .fillColor('#888888')
+               .text('Generated by Hospital Management System - Confidential', 
+                     50, doc.page.height - 40, { align: 'center' });
+
+            doc.end();
+
+            stream.on('finish', () => resolve({ filename, filepath, success: true }));
+            stream.on('error', reject);
+        } catch (error) {
+            reject(error);
+        }
+    });
+};
+
+const generateXLSXReport = async (data, options = {}) => {
+    const { title = 'Hospital Resource Utilization Report' } = options;
+    const filename = `utilization_report_${Date.now()}.xlsx`;
+    const filepath = path.join(reportsDir, filename);
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'Hospital Management System';
+    workbook.created = new Date();
+
+    // Summary Sheet
+    const summarySheet = workbook.addWorksheet('Summary');
+    summarySheet.columns = [
+        { header: 'Metric', key: 'metric', width: 30 },
+        { header: 'Value', key: 'value', width: 20 }
+    ];
+
+    summarySheet.addRow(['Report Title', title]);
+    summarySheet.addRow(['Generated Date', new Date().toLocaleString()]);
+    summarySheet.addRow([]);
+
+    if (data.summary) {
+        Object.entries(data.summary).forEach(([key, value]) => {
+            summarySheet.addRow([key, value]);
+        });
+    }
+
+    // Style the header row
+    summarySheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    summarySheet.getRow(1).fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF0EA5E9' }
+    };
+
+    // Shifts Sheet
+    if (data.shifts && data.shifts.length > 0) {
+        const shiftsSheet = workbook.addWorksheet('Shifts');
+        shiftsSheet.columns = [
+            { header: 'ID', key: 'id', width: 10 },
+            { header: 'Department', key: 'dept', width: 15 },
+            { header: 'Date', key: 'date', width: 15 },
+            { header: 'Time', key: 'shift_time', width: 15 },
+            { header: 'Employee ID', key: 'emp_id', width: 15 },
+            { header: 'Status', key: 'status', width: 12 },
+            { header: 'Urgent', key: 'is_urgent', width: 10 }
+        ];
+
+        data.shifts.forEach(shift => {
+            shiftsSheet.addRow({
+                ...shift,
+                is_urgent: shift.is_urgent ? 'Yes' : 'No'
+            });
+        });
+
+        // Style header
+        shiftsSheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        shiftsSheet.getRow(1).fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: 'FF0EA5E9' }
+        };
+
+        // Conditional formatting for urgent shifts
+        shiftsSheet.eachRow((row, rowNumber) => {
+            if (rowNumber > 1 && row.getCell(7).value === 'Yes') {
+                row.getCell(7).fill = {
+                    type: 'pattern',
+                    pattern: 'solid',
+                    fgColor: { argb: 'FFFF0000' }
+                };
+                row.getCell(7).font = { color: { argb: 'FFFFFFFF' }, bold: true };
+            }
+        });
+    }
+
+    // Inventory Sheet
+    if (data.inventory && data.inventory.length > 0) {
+        const inventorySheet = workbook.addWorksheet('Inventory');
+        inventorySheet.columns = [
+            { header: 'ID', key: 'id', width: 10 },
+            { header: 'Item Code', key: 'item_code', width: 15 },
+            { header: 'Name', key: 'name', width: 30 },
+            { header: 'Category', key: 'category', width: 15 },
+            { header: 'Status', key: 'status', width: 12 },
+            { header: 'Location', key: 'location', width: 20 },
+            { header: 'Last Updated', key: 'last_updated', width: 20 }
+        ];
+
+        data.inventory.forEach(item => {
+            inventorySheet.addRow(item);
+        });
+
+        inventorySheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        inventorySheet.getRow(1).fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: 'FF10B981' }
+        };
+    }
+
+    // Leave Requests Sheet
+    if (data.leaves && data.leaves.length > 0) {
+        const leavesSheet = workbook.addWorksheet('Leave Requests');
+        leavesSheet.columns = [
+            { header: 'ID', key: 'id', width: 10 },
+            { header: 'Employee ID', key: 'emp_id', width: 15 },
+            { header: 'Start Date', key: 'start_date', width: 15 },
+            { header: 'End Date', key: 'end_date', width: 15 },
+            { header: 'Reason', key: 'reason', width: 30 },
+            { header: 'Status', key: 'status', width: 12 }
+        ];
+
+        data.leaves.forEach(leave => {
+            leavesSheet.addRow(leave);
+        });
+
+        leavesSheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        leavesSheet.getRow(1).fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: 'FFF59E0B' }
+        };
+    }
+
+    // Swap Requests Sheet
+    if (data.swaps && data.swaps.length > 0) {
+        const swapsSheet = workbook.addWorksheet('Swap Requests');
+        swapsSheet.columns = [
+            { header: 'ID', key: 'id', width: 10 },
+            { header: 'Shift ID', key: 'shift_id', width: 10 },
+            { header: 'Original Employee', key: 'original_emp_id', width: 18 },
+            { header: 'Target Employee', key: 'target_emp_id', width: 18 },
+            { header: 'Status', key: 'status', width: 12 }
+        ];
+
+        data.swaps.forEach(swap => {
+            swapsSheet.addRow(swap);
+        });
+
+        swapsSheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        swapsSheet.getRow(1).fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: 'FF8B5CF6' }
+        };
+    }
+
+    await workbook.xlsx.writeFile(filepath);
+    return { filename, filepath, success: true };
+};
+
+const generateReport = async (data, format = 'pdf', options = {}) => {
+    if (format.toLowerCase() === 'xlsx' || format.toLowerCase() === 'excel') {
+        return generateXLSXReport(data, options);
+    }
+    return generatePDFReport(data, options);
+};
+
+const getReportFilePath = (filename) => {
+    return path.join(reportsDir, filename);
+};
+
+const deleteReport = (filename) => {
+    const filepath = path.join(reportsDir, filename);
+    if (fs.existsSync(filepath)) {
+        fs.unlinkSync(filepath);
+        return true;
+    }
+    return false;
+};
+
+const listReports = () => {
+    if (!fs.existsSync(reportsDir)) return [];
+    return fs.readdirSync(reportsDir).map(filename => {
+        const filepath = path.join(reportsDir, filename);
+        const stats = fs.statSync(filepath);
+        return {
+            filename,
+            size: stats.size,
+            created: stats.birthtime,
+            modified: stats.mtime
+        };
+    });
+};
+
+module.exports = {
+    generatePDFReport,
+    generateXLSXReport,
+    generateReport,
+    getReportFilePath,
+    deleteReport,
+    listReports
+};

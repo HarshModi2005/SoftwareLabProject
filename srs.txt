@@ -1,0 +1,41 @@
+
+Software Requirements Specification (SRS)
+1. Functional Requirements (FR)
+Category
+Requirement Description
+Authentication
+The system shall authenticate users via Employee ID and a secondary factor (OTP or Biometric).
+Staff Roster
+The system shall allow Department Heads to create, edit, and publish weekly shift schedules.
+Inventory
+The system shall provide real-time tracking of critical medical equipment via Barcode/RFID integration.
+Notifications
+The system shall trigger automated SMS alerts to "On-Call" staff for unfilled urgent shifts.
+Reporting
+The system shall generate "Resource Utilization" reports in PDF and XLSX formats.
+Self-Service
+Staff shall be able to submit leave requests and shift-swap invitations for manager approval.
+
+
+2. Non-functional Requirements (NFR).
+Performance: The system shall return search results for inventory lookups in less than 1.5 seconds.
+Availability: The system must maintain an uptime of 99.9%, with zero downtime during shift changes (06:00–09:00).
+Security: All data must be encrypted using AES-256 at rest and TLS 1.3 in transit.
+Usability: The UI must be optimized for high-glare environments and "fat-finger" touch targets for users wearing gloves.
+Reliability: The mobile app must support an Offline Mode that syncs data once the network is restored.
+3. Constraints
+Budget: Total development and deployment cost must not exceed $45,000.
+Timeline: A functional "Scheduling" MVP must be ready for pilot testing within 10 weeks.
+Hardware: Must be compatible with iPad Gen 8 tablets and Windows 11 workstations.
+Compliance: Must strictly follow HIPAA regulations for data privacy and local labor laws.
+4. Assumptions
+Network: Internal Wi-Fi 6 provides 100% coverage across all hospital wings.
+Literacy: Staff possess basic digital literacy and require no more than 2 hours of training.
+Migration: The legacy SQL database for staff contact info is accurate and ready for import.
+Maintenance: Hospital IT will handle the physical tagging of equipment with RFID/Barcodes.
+5. Domain Requirements
+Nomenclature: Must use standard medical department codes (e.g., ICU, ER, OPD) as defined by the National Health Board.
+Audit Trail: The system must maintain an immutable log of all schedule modifications for legal accountability.
+Privacy Masking: Sensitive identifiers (private phone numbers) must be masked from all users except HR and Admins.
+
+

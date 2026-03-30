@@ -1,0 +1,30 @@
+graph TD
+    Client["Client Devices iPad PC"]
+    Gateway["API Gateway / LB"]
+    Auth["IAM Auth Module"]
+    Roster["Scheduling Module"]
+    Inventory["Inventory Tracking Module"]
+    Reporting["Reporting PDF Worker"]
+
+    Cache[("Redis Cache")]
+    MainDB[("Primary Database AES-256")]
+    AuditLog[("Immutable Audit Log")]
+    MessageQueue[["Task Queue"]]
+    sms((External SMS Gateway))
+
+    Client --> Gateway
+    Gateway --> Auth
+    Gateway --> Roster
+    Gateway --> Inventory
+
+    Auth --> MainDB
+    Auth --> MessageQueue
+
+    Roster --> MainDB
+    Roster --> AuditLog
+
+    Inventory --> Cache
+    Inventory --> MainDB
+
+    Reporting --> MainDB
+    MessageQueue --> sms

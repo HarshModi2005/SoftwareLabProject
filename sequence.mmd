@@ -1,0 +1,32 @@
+sequenceDiagram
+    actor Head as Department Head
+    participant Client as PWA Client
+    participant API as Gateway
+    participant Roster as Roster Module
+    participant Audit as Audit Log Service
+    participant Msg as Notification Queue
+    participant DB as Encrypted Database
+
+    Head->>Client: Edit Shift & Save
+    Client->>API: POST /api/v1/roster/shifts
+    API->>Roster: validateRules(shift)
+    
+    rect rgb(240, 240, 240)
+        Note right of Roster: Validation Phase
+        Roster->>DB: Check conflicts
+        DB-->>Roster: Valid
+    end
+    
+    Roster->>DB: Save updated roster
+    DB-->>Roster: Success
+    
+    Roster->>Audit: Append changes to Log
+    
+    alt Needs Urgent Cover
+        Roster->>Msg: Enqueue SMS
+        Msg-->>Roster: Ack
+    end
+    
+    Roster-->>API: 200 OK
+    API-->>Client: Updated Data
+    Client-->>Head: Display Success
